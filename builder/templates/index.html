@@ -192,6 +192,7 @@
       }, 4000);
     }
         // নিচের কোনো অংশ না কেটে সম্পূর্ণ রিজিউম ১ পেজে ফিট করার চূড়ান্ত ফাংশন
+        // আগের মতোই ব্রাউজারের বিল্ট-ইন Print / Save as PDF ওপেন করার কোড
     downloadBtn.addEventListener('click', function() {
       if (!isReady || !generatedHtml) {
         statusText.style.color = "#d97706";
@@ -200,103 +201,17 @@
         return;
       }
 
-      downloadBtn.textContent = "⏳ Creating 1-Page PDF...";
-
-      const iframe = document.createElement('iframe');
-      iframe.style.position = 'fixed';
-      iframe.style.left = '0';
-      iframe.style.top = '0';
-      iframe.style.width = '794px';
-      iframe.style.height = '2000px'; // যথেষ্ট লম্বা রাখা হলো যাতে নিচের কোনো লেখা না কাটে
-      iframe.style.opacity = '0';
-      iframe.style.pointerEvents = 'none';
-      iframe.style.zIndex = '-9999';
-      iframe.style.border = 'none';
-      document.body.appendChild(iframe);
-
-      const iframeDoc = iframe.contentWindow.document;
-      iframeDoc.open();
-      iframeDoc.write(generatedHtml);
-      iframeDoc.close();
-
+      const printWindow = window.open('', '_blank');
+      if (!printWindow) {
+        alert("Please allow pop-ups for this site to save as PDF.");
+        return;
+      }
+      printWindow.document.write(generatedHtml);
+      printWindow.document.close();
+      printWindow.focus();
       setTimeout(() => {
-        // ১. প্রস্থ 794px ঠিক রেখে প্যাডিং ও স্পেসিং একটু কম্প্যাক্ট করা যাতে পুরোটা ১ পেজে ধরে
-        const fixStyle = iframeDoc.createElement('style');
-        fixStyle.innerHTML = `
-          * {
-            box-sizing: border-box !important;
-          }
-          html, body {
-            width: 794px !important;
-            max-width: 794px !important;
-            margin: 0 !important;
-            padding: 0 !important;
-            background: #ffffff !important;
-          }
-          body > div, .container, .resume-container, .cv-container, .page, main {
-            width: 794px !important;
-            max-width: 794px !important;
-            margin: 0 !important;
-            padding: 20px 30px !important;
-            box-shadow: none !important;
-            border-radius: 0 !important;
-          }
-          p, li {
-            font-size: 12.5px !important;
-            line-height: 1.38 !important;
-            margin-bottom: 4px !important;
-          }
-          h1 { font-size: 24px !important; margin-bottom: 4px !important; }
-          h2 { font-size: 15px !important; margin-top: 10px !important; margin-bottom: 5px !important; }
-          h3 { font-size: 13.5px !important; margin-bottom: 3px !important; }
-          header, .header { padding: 18px 25px !important; margin-bottom: 10px !important; }
-        `;
-        iframeDoc.head.appendChild(fixStyle);
-
-        const body = iframeDoc.body;
-        const fullHeight = body.scrollHeight;
-
-        // ২. যদি এরপরেও উচ্চতা ১১২০px-এর বেশি হয়, তবে আনুপাতিকভাবে স্কেল করে ১ পেজে আনা
-        let finalHeight = fullHeight;
-        if (fullHeight > 1115) {
-          const ratio = 1110 / fullHeight;
-          body.style.transformOrigin = 'top left';
-          body.style.transform = `scale(${ratio})`;
-          finalHeight = 1115;
-        }
-
-        const opt = {
-          margin: 0,
-          filename: 'My_Resume.pdf',
-          image: { type: 'jpeg', quality: 0.98 },
-          html2canvas: {
-            scale: 2,
-            useCORS: true,
-            scrollX: 0,
-            scrollY: 0,
-            x: 0,
-            y: 0,
-            width: 794,
-            height: finalHeight,
-            windowWidth: 794
-          },
-          jsPDF: {
-            unit: 'mm',
-            format: 'a4',
-            orientation: 'portrait'
-          }
-        };
-
-        html2pdf().set(opt).from(body).save().then(() => {
-          document.body.removeChild(iframe);
-          downloadBtn.textContent = "⬇️ Download Resume (PDF)";
-        }).catch((err) => {
-          console.error(err);
-          document.body.removeChild(iframe);
-          downloadBtn.textContent = "⬇️ Download Resume (PDF)";
-          alert("PDF conversion failed. Please try again.");
-        });
-      }, 600);
+        printWindow.print();
+      }, 500);
     });
 
 
