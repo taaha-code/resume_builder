@@ -192,7 +192,7 @@
       }, 4000);
     }
 
-    // সরাসরি PDF হিসেবে ডাউনলোড করার ফাংশন (মোবাইল ও পিসি উভয়ের জন্য)
+        // সরাসরি নিখুঁত A4 PDF তৈরির আপডেটেড ফাংশন
     downloadBtn.addEventListener('click', function() {
       if (!isReady || !generatedHtml) {
         statusText.style.color = "#d97706";
@@ -202,25 +202,51 @@
       }
 
       downloadBtn.textContent = "⏳ Creating PDF...";
-      
-      const element = document.createElement('div');
-      element.innerHTML = generatedHtml;
 
-      const opt = {
-        margin: 10,
-        filename:     'My_Resume.pdf',
-        image:        { type: 'jpeg', quality: 0.98 },
-        html2canvas:  { scale: 2, useCORS: true },
-        jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
-      };
+      // ১. একটি অদৃশ্য iframe তৈরি করা যাতে মূল পেজের CSS ও স্ক্রল সমস্যা না করে
+      const iframe = document.createElement('iframe');
+      iframe.style.position = 'fixed';
+      iframe.style.left = '-9999px';
+      iframe.style.top = '0';
+      iframe.style.width = '794px'; // ঠিক A4 পেজের প্রস্থ (96 DPI অনুযায়ী)
+      iframe.style.height = '1123px';
+      document.body.appendChild(iframe);
 
-      html2pdf().set(opt).from(element).save().then(() => {
-        downloadBtn.textContent = "⬇️ Download Resume (PDF)";
-      }).catch(() => {
-        downloadBtn.textContent = "⬇️ Download Resume (PDF)";
-        alert("PDF conversion failed. Please try again.");
-      });
+      // ২. iframe-এর ভেতরে AI-এর সম্পূর্ণ HTML ও CSS লোড করা
+      const iframeDoc = iframe.contentWindow.document;
+      iframeDoc.open();
+      iframeDoc.write(generatedHtml);
+      iframeDoc.close();
+
+      // ৩. ফন্ট ও স্টাইল রেন্ডার হওয়ার জন্য সামান্য সময় দিয়ে PDF সেভ করা
+      setTimeout(() => {
+        const targetElement = iframeDoc.body;
+
+        const opt = {
+          margin: 0,
+          filename: 'My_Resume.pdf',
+          image: { type: 'jpeg', quality: 0.98 },
+          html2canvas: {
+            scale: 2,
+            useCORS: true,
+            scrollY: 0,
+            scrollX: 0,
+            windowWidth: 794
+          },
+          jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+        };
+
+        html2pdf().set(opt).from(targetElement).save().then(() => {
+          document.body.removeChild(iframe);
+          downloadBtn.textContent = "⬇️ Download Resume (PDF)";
+        }).catch(() => {
+          document.body.removeChild(iframe);
+          downloadBtn.textContent = "⬇️ Download Resume (PDF)";
+          alert("PDF conversion failed. Please try again.");
+        });
+      }, 500);
     });
+
   </script>
 
 </body>
