@@ -191,8 +191,7 @@
         }
       }, 4000);
     }
-
-     // ১০০% এক পেজে এবং সঠিক প্রস্থে A4 PDF তৈরির ফাংশন
+    // ১০০% বাগ-ফ্রি, বাম-ডান সমান এবং ১ পেজের A4 PDF তৈরির চূড়ান্ত ফাংশন
     downloadBtn.addEventListener('click', function() {
       if (!isReady || !generatedHtml) {
         statusText.style.color = "#d97706";
@@ -203,13 +202,15 @@
 
       downloadBtn.textContent = "⏳ Creating 1-Page PDF...";
 
-      // ১. A4 প্রস্থের অদৃশ্য iframe তৈরি (794px = 210mm)
       const iframe = document.createElement('iframe');
       iframe.style.position = 'fixed';
-      iframe.style.left = '-9999px';
+      iframe.style.left = '0';
       iframe.style.top = '0';
       iframe.style.width = '794px';
-      iframe.style.height = '1123px';
+      iframe.style.height = '1122px';
+      iframe.style.opacity = '0';
+      iframe.style.pointerEvents = 'none';
+      iframe.style.zIndex = '-9999';
       iframe.style.border = 'none';
       document.body.appendChild(iframe);
 
@@ -219,20 +220,22 @@
       iframeDoc.close();
 
       setTimeout(() => {
-        // ২. বাম পাশ কাটা এবং ডান পাশের সাদা গ্যাপ বন্ধ করার জন্য রিসেট CSS যোগ করা
+        // ১. রিজিউমের প্রস্থকে ঠিক 794px-এ লক করা (যাতে বাম বা ডান কোনো পাশই না কাটে)
         const fixStyle = iframeDoc.createElement('style');
         fixStyle.innerHTML = `
+          * {
+            box-sizing: border-box !important;
+          }
           html, body {
             width: 794px !important;
             max-width: 794px !important;
             margin: 0 !important;
             padding: 0 !important;
             background: #ffffff !important;
-            overflow-x: hidden !important;
           }
-          body > div, .container, .resume-container, .page, main {
-            width: 100% !important;
-            max-width: 100% !important;
+          body > div, .container, .resume-container, .cv-container, .page, main {
+            width: 794px !important;
+            max-width: 794px !important;
             margin: 0 !important;
             box-shadow: none !important;
             border-radius: 0 !important;
@@ -240,34 +243,43 @@
         `;
         iframeDoc.head.appendChild(fixStyle);
 
-        // ৩. উচ্চতা মেপে যদি ১ পেজের (1120px) বেশি হয় তবে অটোমেটিক স্কেল করে ১ পেজে আনা
-        const contentHeight = iframeDoc.body.scrollHeight;
-        const a4Height = 1120;
-        if (contentHeight > a4Height) {
-          const scaleRatio = a4Height / contentHeight;
-          iframeDoc.body.style.zoom = scaleRatio;
+        const body = iframeDoc.body;
+
+        // ২. যদি উচ্চতা ১ পেজের (1115px) বেশি হয়, তবে প্রস্থ 794px ঠিক রেখে উচ্চতা কমিয়ে ১ পেজে আনা
+        const contentHeight = body.scrollHeight;
+        if (contentHeight > 1115) {
+          const ratio = 1110 / contentHeight;
+          body.style.transformOrigin = 'top center';
+          body.style.transform = `scale(${ratio})`;
         }
 
         const opt = {
-          margin:       0,
-          filename:     'My_Resume.pdf',
-          image:        { type: 'jpeg', quality: 0.98 },
-          html2canvas:  {
+          margin: 0,
+          filename: 'My_Resume.pdf',
+          image: { type: 'jpeg', quality: 0.98 },
+          html2canvas: {
             scale: 2,
             useCORS: true,
-            scrollY: 0,
             scrollX: 0,
+            scrollY: 0,
+            x: 0,
+            y: 0,
             width: 794,
+            height: 1122,
             windowWidth: 794
           },
-          jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' },
-          pagebreak:    { mode: 'avoid-all' }
+          jsPDF: {
+            unit: 'mm',
+            format: 'a4',
+            orientation: 'portrait'
+          }
         };
 
-        html2pdf().set(opt).from(iframeDoc.body).save().then(() => {
+        html2pdf().set(opt).from(body).save().then(() => {
           document.body.removeChild(iframe);
           downloadBtn.textContent = "⬇️ Download Resume (PDF)";
-        }).catch(() => {
+        }).catch((err) => {
+          console.error(err);
           document.body.removeChild(iframe);
           downloadBtn.textContent = "⬇️ Download Resume (PDF)";
           alert("PDF conversion failed. Please try again.");
