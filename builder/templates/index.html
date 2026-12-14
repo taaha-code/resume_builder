@@ -4,6 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Resume Builder | AI Powered</title>
+  <!-- সরাসরি PDF তৈরির লাইব্রেরি -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
     body { background: #f4f7f6; color: #333; line-height: 1.6; }
@@ -25,7 +27,7 @@
     button.submit-btn:hover { background: #1e3c72; }
     button.submit-btn:disabled { background: #8fa4c8; cursor: not-allowed; }
 
-    /* Download Section (Always Visible Below Form) */
+    /* Download Section */
     .download-section {
       margin-top: 25px;
       padding-top: 20px;
@@ -35,7 +37,7 @@
     .download-btn {
       width: 100%;
       padding: 14px;
-      background: #9ca3af; /* শুরুতে ধূসর রঙ (Not Ready) */
+      background: #9ca3af;
       color: #fff;
       border: none;
       border-radius: 8px;
@@ -45,7 +47,7 @@
       transition: 0.3s;
     }
     .download-btn.ready {
-      background: #28a745; /* রেডি হলে সবুজ রঙ */
+      background: #28a745;
     }
     .download-btn.ready:hover {
       background: #218838;
@@ -110,7 +112,7 @@
 
     <!-- আলাদা Download বাটন অংশ -->
     <div class="download-section">
-      <button type="button" id="downloadBtn" class="download-btn">Download Resume (Not Ready)</button>
+      <button type="button" id="downloadBtn" class="download-btn">Download PDF (Not Ready)</button>
       <p id="statusText">Fill out the form above and click "Generate My Resume".</p>
     </div>
   </div>
@@ -128,15 +130,14 @@
     form.addEventListener('submit', async function(e) {
       e.preventDefault();
 
-      // রিসেট স্টেট
       isReady = false;
       generatedHtml = "";
       downloadBtn.classList.remove('ready');
-      downloadBtn.textContent = "Download Resume (Not Ready)";
+      downloadBtn.textContent = "Download PDF (Not Ready)";
       submitBtn.disabled = true;
       submitBtn.textContent = "Generating... Please Wait";
       statusText.style.color = "#2a5298";
-      statusText.textContent = "⏳ AI is building your resume (takes ~2-3 minutes). Please do not close this tab.";
+      statusText.textContent = "⏳ AI is building your resume... Please do not close this tab.";
 
       if (pollingInterval) clearInterval(pollingInterval);
 
@@ -154,7 +155,6 @@
           throw new Error(data.error || "Server error");
         }
 
-        // প্রতি ৫ সেকেন্ড পরপর চেক করা রিজিউম তৈরি শেষ হয়েছে কি না
         startPolling(data.resume_id);
 
       } catch (error) {
@@ -178,11 +178,10 @@
             generatedHtml = statusData.html;
             isReady = true;
 
-            // বাটন সবুজ ও ডাউনলোডের জন্য প্রস্তুত করা
             downloadBtn.classList.add('ready');
-            downloadBtn.textContent = "⬇️ Download Resume";
+            downloadBtn.textContent = "⬇️ Download Resume (PDF)";
             statusText.style.color = "#28a745";
-            statusText.textContent = "🎉 Resume is ready! Click the green button above to download.";
+            statusText.textContent = "🎉 Resume is ready! Click the green button to download PDF.";
 
             submitBtn.disabled = false;
             submitBtn.textContent = "Generate Another Resume";
@@ -190,10 +189,10 @@
         } catch (err) {
           console.error("Polling error:", err);
         }
-      }, 5000);
+      }, 4000);
     }
 
-    // Download বাটনে চাপ দিলে কী হবে
+    // সরাসরি PDF হিসেবে ডাউনলোড করার ফাংশন (মোবাইল ও পিসি উভয়ের জন্য)
     downloadBtn.addEventListener('click', function() {
       if (!isReady || !generatedHtml) {
         statusText.style.color = "#d97706";
@@ -202,15 +201,25 @@
         return;
       }
 
-      const blob = new Blob([generatedHtml], { type: 'text/html' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'My_Resume.html';
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      downloadBtn.textContent = "⏳ Creating PDF...";
+      
+      const element = document.createElement('div');
+      element.innerHTML = generatedHtml;
+
+      const opt = {
+        margin: 10,
+        filename:     'My_Resume.pdf',
+        image:        { type: 'jpeg', quality: 0.98 },
+        html2canvas:  { scale: 2, useCORS: true },
+        jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
+      };
+
+      html2pdf().set(opt).from(element).save().then(() => {
+        downloadBtn.textContent = "⬇️ Download Resume (PDF)";
+      }).catch(() => {
+        downloadBtn.textContent = "⬇️ Download Resume (PDF)";
+        alert("PDF conversion failed. Please try again.");
+      });
     });
   </script>
 
