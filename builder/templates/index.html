@@ -191,7 +191,7 @@
         }
       }, 4000);
     }
-    // ১০০% বাগ-ফ্রি, বাম-ডান সমান এবং ১ পেজের A4 PDF তৈরির চূড়ান্ত ফাংশন
+        // নিচের কোনো অংশ না কেটে সম্পূর্ণ রিজিউম ১ পেজে ফিট করার চূড়ান্ত ফাংশন
     downloadBtn.addEventListener('click', function() {
       if (!isReady || !generatedHtml) {
         statusText.style.color = "#d97706";
@@ -207,7 +207,7 @@
       iframe.style.left = '0';
       iframe.style.top = '0';
       iframe.style.width = '794px';
-      iframe.style.height = '1122px';
+      iframe.style.height = '2000px'; // যথেষ্ট লম্বা রাখা হলো যাতে নিচের কোনো লেখা না কাটে
       iframe.style.opacity = '0';
       iframe.style.pointerEvents = 'none';
       iframe.style.zIndex = '-9999';
@@ -220,7 +220,7 @@
       iframeDoc.close();
 
       setTimeout(() => {
-        // ১. রিজিউমের প্রস্থকে ঠিক 794px-এ লক করা (যাতে বাম বা ডান কোনো পাশই না কাটে)
+        // ১. প্রস্থ 794px ঠিক রেখে প্যাডিং ও স্পেসিং একটু কম্প্যাক্ট করা যাতে পুরোটা ১ পেজে ধরে
         const fixStyle = iframeDoc.createElement('style');
         fixStyle.innerHTML = `
           * {
@@ -237,20 +237,32 @@
             width: 794px !important;
             max-width: 794px !important;
             margin: 0 !important;
+            padding: 20px 30px !important;
             box-shadow: none !important;
             border-radius: 0 !important;
           }
+          p, li {
+            font-size: 12.5px !important;
+            line-height: 1.38 !important;
+            margin-bottom: 4px !important;
+          }
+          h1 { font-size: 24px !important; margin-bottom: 4px !important; }
+          h2 { font-size: 15px !important; margin-top: 10px !important; margin-bottom: 5px !important; }
+          h3 { font-size: 13.5px !important; margin-bottom: 3px !important; }
+          header, .header { padding: 18px 25px !important; margin-bottom: 10px !important; }
         `;
         iframeDoc.head.appendChild(fixStyle);
 
         const body = iframeDoc.body;
+        const fullHeight = body.scrollHeight;
 
-        // ২. যদি উচ্চতা ১ পেজের (1115px) বেশি হয়, তবে প্রস্থ 794px ঠিক রেখে উচ্চতা কমিয়ে ১ পেজে আনা
-        const contentHeight = body.scrollHeight;
-        if (contentHeight > 1115) {
-          const ratio = 1110 / contentHeight;
-          body.style.transformOrigin = 'top center';
+        // ২. যদি এরপরেও উচ্চতা ১১২০px-এর বেশি হয়, তবে আনুপাতিকভাবে স্কেল করে ১ পেজে আনা
+        let finalHeight = fullHeight;
+        if (fullHeight > 1115) {
+          const ratio = 1110 / fullHeight;
+          body.style.transformOrigin = 'top left';
           body.style.transform = `scale(${ratio})`;
+          finalHeight = 1115;
         }
 
         const opt = {
@@ -265,7 +277,7 @@
             x: 0,
             y: 0,
             width: 794,
-            height: 1122,
+            height: finalHeight,
             windowWidth: 794
           },
           jsPDF: {
@@ -286,6 +298,7 @@
         });
       }, 600);
     });
+
 
   </script>
 
