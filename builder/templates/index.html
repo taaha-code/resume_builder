@@ -23,22 +23,39 @@
     input:focus, textarea:focus { border-color: #2a5298; outline: none; }
     button.submit-btn { width: 100%; padding: 14px; background: #2a5298; color: #fff; border: none; border-radius: 8px; font-size: 1.1rem; font-weight: bold; cursor: pointer; transition: 0.3s; }
     button.submit-btn:hover { background: #1e3c72; }
+    button.submit-btn:disabled { background: #8fa4c8; cursor: not-allowed; }
 
-    /* Wait for Response Box (Replaces Form) */
-    #loadingBox { display: none; text-align: center; padding: 60px 20px; }
-    .spinner { width: 50px; height: 50px; border: 5px solid #e0e0e0; border-top: 5px solid #2a5298; border-radius: 50%; animation: spin 1s linear infinite; margin: 0 auto 20px; }
-    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
-    #loadingBox h2 { color: #2a5298; margin-bottom: 8px; }
-
-    /* Popup Modal */
-    .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); justify-content: center; align-items: center; z-index: 1000; }
-    .modal-box { background: #fff; padding: 35px; border-radius: 12px; text-align: center; max-width: 420px; width: 90%; box-shadow: 0 15px 30px rgba(0,0,0,0.2); animation: popIn 0.3s ease; }
-    @keyframes popIn { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
-    .modal-box h2 { color: #28a745; margin-bottom: 10px; font-size: 1.8rem; }
-    .modal-box p { margin-bottom: 25px; color: #555; }
-    .download-btn { display: inline-block; padding: 12px 28px; background: #28a745; color: #fff; text-decoration: none; border: none; border-radius: 8px; font-size: 1.05rem; font-weight: bold; cursor: pointer; }
-    .download-btn:hover { background: #218838; }
-    .reset-btn { display: block; margin: 15px auto 0; background: none; border: none; color: #666; text-decoration: underline; cursor: pointer; }
+    /* Download Section (Always Visible Below Form) */
+    .download-section {
+      margin-top: 25px;
+      padding-top: 20px;
+      border-top: 1px solid #eee;
+      text-align: center;
+    }
+    .download-btn {
+      width: 100%;
+      padding: 14px;
+      background: #9ca3af; /* শুরুতে ধূসর রঙ (Not Ready) */
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 1.1rem;
+      font-weight: bold;
+      cursor: pointer;
+      transition: 0.3s;
+    }
+    .download-btn.ready {
+      background: #28a745; /* রেডি হলে সবুজ রঙ */
+    }
+    .download-btn.ready:hover {
+      background: #218838;
+    }
+    #statusText {
+      margin-top: 10px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: #666;
+    }
   </style>
 </head>
 <body>
@@ -88,46 +105,44 @@
         <input type="file" name="certificate" accept=".pdf,.png,.jpg,.jpeg">
       </div>
 
-      <button type="submit" class="submit-btn">Generate My Resume</button>
+      <button type="submit" id="submitBtn" class="submit-btn">Generate My Resume</button>
     </form>
 
-    <!-- ২. ফর্ম সাবমিট হলে ফর্মের জায়গায় এটি দেখাবে -->
-    <div id="loadingBox">
-      <div class="spinner"></div>
-      <h2>Wait for response...</h2>
-      <p>Our AI is crafting your professional resume (takes ~2-3 minutes). Please do not close this tab.</p>
-    </div>
-  </div>
-
-  <!-- ৩. n8n থেকে রেসপন্স আসলে এই পপআপ দেখাবে -->
-  <div class="modal-overlay" id="readyModal">
-    <div class="modal-box">
-      <h2>🎉 Resume Ready!</h2>
-      <p>Your personalized resume has been generated successfully.</p>
-      <button id="downloadBtn" class="download-btn">Download / Save as PDF</button>
-      <button onclick="location.reload()" class="reset-btn">Create Another Resume</button>
+    <!-- আলাদা Download বাটন অংশ -->
+    <div class="download-section">
+      <button type="button" id="downloadBtn" class="download-btn">Download Resume (Not Ready)</button>
+      <p id="statusText">Fill out the form above and click "Generate My Resume".</p>
     </div>
   </div>
 
   <script>
     const form = document.getElementById('resumeForm');
-    const loadingBox = document.getElementById('loadingBox');
-    const readyModal = document.getElementById('readyModal');
+    const submitBtn = document.getElementById('submitBtn');
     const downloadBtn = document.getElementById('downloadBtn');
+    const statusText = document.getElementById('statusText');
 
     let generatedHtml = "";
+    let isReady = false;
     let pollingInterval = null;
 
     form.addEventListener('submit', async function(e) {
       e.preventDefault();
 
-      form.style.display = 'none';
-      loadingBox.style.display = 'block';
+      // রিসেট স্টেট
+      isReady = false;
+      generatedHtml = "";
+      downloadBtn.classList.remove('ready');
+      downloadBtn.textContent = "Download Resume (Not Ready)";
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Generating... Please Wait";
+      statusText.style.color = "#2a5298";
+      statusText.textContent = "⏳ AI is building your resume (takes ~2-3 minutes). Please do not close this tab.";
+
+      if (pollingInterval) clearInterval(pollingInterval);
 
       try {
         const formData = new FormData(form);
 
-        // ১. Django ব্যাকএন্ডে পাঠিয়ে সাথে সাথে resume_id নেওয়া
         const response = await fetch('/api/generate-resume/', {
           method: 'POST',
           body: formData
@@ -139,13 +154,14 @@
           throw new Error(data.error || "Server error");
         }
 
-        // ২. প্রতি ৫ সেকেন্ড পরপর চেক করা রিজিউম তৈরি শেষ হয়েছে কি না
+        // প্রতি ৫ সেকেন্ড পরপর চেক করা রিজিউম তৈরি শেষ হয়েছে কি না
         startPolling(data.resume_id);
 
       } catch (error) {
-        alert("Something went wrong! Please try again.");
-        loadingBox.style.display = 'none';
-        form.style.display = 'block';
+        statusText.style.color = "#dc3545";
+        statusText.textContent = "❌ Something went wrong! Please try again.";
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Generate My Resume";
       }
     });
 
@@ -157,12 +173,19 @@
 
           const statusData = await statusRes.json();
 
-          // ৩. কাজ শেষ হলে পোলিং বন্ধ করে পপআপ দেখানো
           if (statusData.status === 'completed' && statusData.html) {
             clearInterval(pollingInterval);
             generatedHtml = statusData.html;
-            loadingBox.style.display = 'none';
-            readyModal.style.display = 'flex';
+            isReady = true;
+
+            // বাটন সবুজ ও ডাউনলোডের জন্য প্রস্তুত করা
+            downloadBtn.classList.add('ready');
+            downloadBtn.textContent = "⬇️ Download Resume";
+            statusText.style.color = "#28a745";
+            statusText.textContent = "🎉 Resume is ready! Click the green button above to download.";
+
+            submitBtn.disabled = false;
+            submitBtn.textContent = "Generate Another Resume";
           }
         } catch (err) {
           console.error("Polling error:", err);
@@ -170,14 +193,24 @@
       }, 5000);
     }
 
+    // Download বাটনে চাপ দিলে কী হবে
     downloadBtn.addEventListener('click', function() {
-      const printWindow = window.open('', '_blank');
-      printWindow.document.write(generatedHtml);
-      printWindow.document.close();
-      printWindow.focus();
-      setTimeout(() => {
-        printWindow.print();
-      }, 500);
+      if (!isReady || !generatedHtml) {
+        statusText.style.color = "#d97706";
+        statusText.textContent = "⚠️ Not Ready! Please generate your resume first or wait until it finishes.";
+        alert("Not Ready! Your resume is not ready yet.");
+        return;
+      }
+
+      const blob = new Blob([generatedHtml], { type: 'text/html' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'My_Resume.html';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
     });
   </script>
 
